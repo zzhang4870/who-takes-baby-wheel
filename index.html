@@ -1176,16 +1176,59 @@
       "系统检测到爸爸今日精力充沛，建议马上上岗。",
       "转盘都替妈妈累了，爸爸这次就别推辞了吧！",
       "科学抽签，绝对公平，请爸爸自觉履行家庭义务。",
-      "恭喜爸爸喜提本轮大奖，妈妈可以安心躺平了！"
+      "恭喜爸爸喜提本轮大奖，妈妈可以安心躺平了！",
+      "经家庭仲裁院合议，本轮由爸爸全权负责，不得上诉。",
+      "转盘已用物理学证明：此刻最适合出战的人是爸爸！",
+      "爸爸别装睡了，全场观众都在等你闪亮登场。",
+      "本轮爸爸中签，表现优秀可申请一次口头表扬。",
+      "妈妈已自动开启免打扰模式，爸爸请火速接棒！",
+      "大数据显示爸爸此刻手脚最利索，快去完成任务吧。",
+      "命运的齿轮指向爸爸，请微笑着把活干漂亮！",
+      "爸爸今日欧气爆棚，成功抢下本轮家庭主理人席位。",
+      "别怀疑转盘，它比你还清楚今天该轮到谁出力。",
+      "温馨提示：立刻执行任务可有效提升家庭和谐指数。",
+      "本轮由爸爸荣膺值日生，妈妈负责在旁边监工点赞。",
+      "仲裁生效！爸爸请自觉放下手机，奔赴一线现场。",
+      "转盘刚刚悄悄说：好爸爸从不跟家里最爱的人讲条件。",
+      "爸爸高票当选本轮担当，请用行动证明实力！",
+      "经检测妈妈电量不足 5%，已紧急调度爸爸前来支援。",
+      "这一签写满了爸爸的名字，快去吧，全家看好你！",
+      "愿赌服输是美德，爸爸快起身，妈妈给你鼓掌！"
     ];
 
     const MOM_QUOTES = [
       "居然抽中了妈妈？建议爸爸主动申请代班一次！",
       "妈妈手气太背了，爸爸确定不心疼一下吗？",
-      "本轮妈妈中签，但爸爸可以申请用奶茶抵消。"
+      "本轮妈妈中签，但爸爸可以申请用奶茶抵消。",
+      "转盘偶尔也会打盹，爸爸现在主动顶上还来得及加分！",
+      "虽然抽中了妈妈，但高情商爸爸此刻已经默默起身了。",
+      "系统提示：爸爸若主动接单，将立刻解锁满分好评。",
+      "妈妈本轮上岗，爸爸请自觉承包接下来的端茶倒水！",
+      "这一签纯属手滑，建议爸爸发个小红包申请替妈妈出战。",
+      "难得抽中妈妈一次，爸爸确定不抓紧机会英雄救美？",
+      "妈妈已接单，爸爸请同步准备宵夜或按摩作为精神补偿。",
+      "本轮结果属实罕见，建议截图留念，顺便问问爸爸良心痛不痛。",
+      "虽然指针停在妈妈，但最终解释权依然归妈妈所有！",
+      "妈妈亲自出马，爸爸必须全程提供情绪价值与后勤保障。",
+      "抽中妈妈也别慌，爸爸现在主动认领可免除三天唠叨。",
+      "转盘难得偏心一次，爸爸今晚表现好点还能挽回口碑！",
+      "本轮由妈妈上阵，爸爸请自觉记账：下次自动双倍顶班。"
     ];
 
-    const STAMP_TEXTS = ["驳回申诉", "即刻生效", "禁止耍赖", "天意难违"];
+    const STAMP_TEXTS = [
+      "驳回申诉",
+      "即刻生效",
+      "禁止耍赖",
+      "天意难违",
+      "终审判决",
+      "不得上诉",
+      "愿赌服输",
+      "立刻上岗",
+      "铁证如山",
+      "一锤定音",
+      "准奏执行",
+      "全家公证"
+    ];
     const DRAMA_LINES = ["欸？等一下…", "风好大！", "手滑了？", "再靠近一点点…"];
 
     // 8 格交替分布：偶数=爸爸，奇数=妈妈，四蓝四粉且每格等宽
@@ -1212,6 +1255,8 @@
     let isMuted = false;
     let stats = { dad: 0, mom: 0 };
     let roundCount = 0;
+    let lastQuoteByType = { dad: "", mom: "" };
+    let lastStampText = "";
 
     // 2. 元素引用
     const scenesEl = document.getElementById("scenes");
@@ -2256,6 +2301,13 @@
       }
     }
 
+    function pickRandomAvoidLast(list, lastValue) {
+      if (!list.length) return "";
+      if (list.length === 1) return list[0];
+      const candidates = list.filter((item) => item !== lastValue);
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
     let modalOpenTimer = null;
     let stampFeedbackTimer = null;
 
@@ -2278,9 +2330,12 @@
       modalWinner.className = "modal-winner " + (winner.type === "dad" ? "winner-dad" : "winner-mom");
 
       const pool = winner.type === "dad" ? DAD_QUOTES : MOM_QUOTES;
-      modalCopy.textContent = pool[Math.floor(Math.random() * pool.length)];
+      const pickedQuote = pickRandomAvoidLast(pool, lastQuoteByType[winner.type]);
+      lastQuoteByType[winner.type] = pickedQuote;
+      modalCopy.textContent = pickedQuote;
       modalScore.textContent = `本局战绩：爸爸已喜提 ${stats.dad} 次 · 妈妈 ${stats.mom} 次`;
-      const stampText = STAMP_TEXTS[Math.floor(Math.random() * STAMP_TEXTS.length)];
+      const stampText = pickRandomAvoidLast(STAMP_TEXTS, lastStampText);
+      lastStampText = stampText;
       stampEl.innerHTML = `${stampText.slice(0, 2)}<br>${stampText.slice(2)}`;
       verdictNo.textContent = `家庭仲裁字〔${new Date().getFullYear()}〕第 ${String(roundCount).padStart(3, "0")} 号`;
 
