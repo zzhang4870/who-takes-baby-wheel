@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>今晚谁带娃？心机大转盘</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(160deg, #fff5f5 0%, #fff0d6 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      color: #2d3436;
+      overflow-x: hidden;
+    }
+    .app {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100vh;
+      padding: 24px 16px 140px; /* 底部预留抖音信息流安全区 */
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 16px;
+      user-select: none;
+    }
+    .title {
+      font-size: 26px;
+      font-weight: 900;
+      color: #2d3436;
+      letter-spacing: 1px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .secret-trigger {
+      cursor: pointer;
+      color: #ff4757;
+      display: inline-block;
+      transition: transform 0.1s;
+    }
+    .secret-trigger:active { transform: scale(0.92); }
+    .secret-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #dfe6e9; /* 默认极淡，开启心机模式后微变色 */
+      display: inline-block;
+      margin-left: 4px;
+      vertical-align: super;
+      transition: background 0.3s;
+    }
+    .secret-dot.active {
+      background: #ff6b81;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #636e72;
+      margin-top: 6px;
+    }
+
+    /* 场景切换栏 */
+    .scenes {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      width: 100%;
+      padding: 4px 2px 14px;
+      scrollbar-width: none;
+    }
+    .scenes::-webkit-scrollbar { display: none; }
+    .scene-btn {
+      flex: 0 0 auto;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1.5px solid #ffd3d8;
+      background: #ffffff;
+      color: #636e72;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .scene-btn.active {
+      background: #ff4757;
+      border-color: #ff4757;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(255, 71, 87, 0.28);
+    }
+
+    /* 转盘容器 */
+    .wheel-stage {
+      position: relative;
+      width: 310px;
+      height: 310px;
+      margin: 14px 0 24px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .pointer {
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: 0;
+      height: 0;
+      border-left: 16px solid transparent;
+      border-right: 16px solid transparent;
+      border-top: 32px solid #ff4757;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.2));
+    }
+    .pointer::after {
+      content: "";
+      position: absolute;
+      top: -36px;
+      left: -8px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffeaa7;
+      border: 3px solid #ff4757;
+    }
+    .wheel-outer {
+      width: 310px;
+      height: 310px;
+      border-radius: 50%;
+      padding: 10px;
+      background: linear-gradient(145deg, #ff7f50, #ff4757);
+      box-shadow: 0 12px 28px rgba(255, 71, 87, 0.25), inset 0 0 0 4px rgba(255, 255, 255, 0.35);
+      position: relative;
+    }
+    canvas#wheel {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 50%;
+    }
+    .spin-btn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: 4px solid #ffffff;
+      background: linear-gradient(180deg, #ff6b81 0%, #ff4757 100%);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(255, 71, 87, 0.45);
+      z-index: 5;
+      transition: transform 0.12s;
+    }
+    .spin-btn:active { transform: translate(-50%, -50%) scale(0.92); }
+    .spin-btn:disabled { opacity: 0.85; cursor: not-allowed; }
+
+    .status-tip {
+      font-size: 14px;
+      color: #636e72;
+      background: rgba(255, 255, 255, 0.8);
+      padding: 8px 16px;
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    /* 结果弹窗 */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 20px;
+      backdrop-filter: blur(3px);
+    }
+    .modal-mask.show { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 340px;
+      background: #fffdf7;
+      border-radius: 20px;
+      padding: 28px 22px 22px;
+      text-align: center;
+      position: relative;
+      border: 3px solid #ff4757;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+      animation: popIn 0.28s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+    }
+    @keyframes popIn {
+      from { transform: scale(0.8); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .stamp {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      border: 2px solid #ff4757;
+      color: #ff4757;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      transform: rotate(12deg);
+      opacity: 0.85;
+    }
+    .modal-scene {
+      font-size: 13px;
+      color: #747d8c;
+      margin-bottom: 8px;
+    }
+    .modal-winner {
+      font-size: 36px;
+      font-weight: 900;
+      margin: 6px 0 12px;
+    }
+    .winner-dad { color: #2e86de; }
+    .winner-mom { color: #ff4757; }
+    .modal-copy {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #2f3542;
+      background: #fff3e6;
+      padding: 12px 14px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+    .retry-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #ff6b81, #ff4757);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(255, 71, 87, 0.3);
+    }
+    .retry-btn:active { transform: scale(0.98); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title">
+        今晚<span class="secret-trigger" id="secretTrigger">谁</span>带娃？<span class="secret-dot" id="secretDot"></span>
+      </div>
+      <div class="subtitle">绝对公平 · 50% 概率 · 愿赌服输</div>
+    </div>
+
+    <div class="scenes" id="scenes"></div>
+
+    <div class="wheel-stage">
+      <div class="pointer"></div>
+      <div class="wheel-outer">
+        <canvas id="wheel" width="600" height="600"></canvas>
+      </div>
+      <button class="spin-btn" id="spinBtn">开始<br/>抽签</button>
+    </div>
+
+    <div class="status-tip" id="statusTip">当前抽签：今晚谁起夜</div>
+  </div>
+
+  <!-- 判决书弹窗 -->
+  <div class="modal-mask" id="modalMask">
+    <div class="modal-card">
+      <div class="stamp">天意难违</div>
+      <div class="modal-scene" id="modalScene"></div>
+      <div class="modal-winner" id="modalWinner"></div>
+      <div class="modal-copy" id="modalCopy"></div>
+      <button class="retry-btn" id="retryBtn">不服？再来一局</button>
+    </div>
+  </div>
+
+  <script>
+    // 1. 场景与带梗判决书配置
+    const SCENES = [
+      { id: "night", label: "今晚谁起夜" },
+      { id: "bottle", label: "谁洗奶瓶/碗" },
+      { id: "homework", label: "谁陪写作业" },
+      { id: "weekend", label: "周末谁带娃" },
+      { id: "takeout", label: "谁去拿外卖" }
+    ];
+
+    const DAD_QUOTES = [
+      "天意难违，爸爸请立刻起立接单！",
+      "系统检测到爸爸今日精力充沛，建议马上上岗。",
+      "转盘都替妈妈累了，爸爸这次就别推辞了吧！",
+      "科学抽签，绝对公平，请爸爸自觉履行家庭义务。",
+      "恭喜爸爸喜提本轮大奖，妈妈可以安心躺平了！"
+    ];
+
+    const MOM_QUOTES = [
+      "居然抽中了妈妈？建议爸爸主动申请代班一次！",
+      "妈妈手气太背了，爸爸确定不心疼一下吗？",
+      "本轮妈妈中签，但爸爸可以申请用奶茶抵消。"
+    ];
+
+    // 8格交替分布：偶数=爸爸，奇数=妈妈
+    const SLICES = [
+      { text: "爸爸", type: "dad", color: "#4A90E2" },
+      { text: "妈妈", type: "mom", color: "#FF6B81" },
+      { text: "爸爸", type: "dad", color: "#54A0FF" },
+      { text: "妈妈", type: "mom", color: "#FF7F90" },
+      { text: "爸爸", type: "dad", color: "#4A90E2" },
+      { text: "妈妈", type: "mom", color: "#FF6B81" },
+      { text: "爸爸", type: "dad", color: "#54A0FF" },
+      { text: "妈妈", type: "mom", color: "#FF7F90" }
+    ];
+
+    let currentScene = SCENES[0];
+    let currentAngle = 0; // 顺时针旋转角度（度）
+    let isSpinning = false;
+    let secretMode = false; // 心机模式：true = 100% 必中爸爸 + 假动作
+    let secretClicks = 0;
+    let secretTimer = null;
+
+    // 2. Web Audio 合成拨片声与结果提示音
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playTick() {
+      if (!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(780, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.03);
+      gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.035);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.04);
+    }
+
+    function playFinish() {
+      if (!audioCtx) return;
+      [523.25, 659.25, 783.99].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        const t = audioCtx.currentTime + idx * 0.08;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.14, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.36);
+      });
+    }
+
+    // 3. 渲染场景栏
+    const scenesEl = document.getElementById("scenes");
+    const statusTipEl = document.getElementById("statusTip");
+    function renderScenes() {
+      scenesEl.innerHTML = "";
+      SCENES.forEach(scene => {
+        const btn = document.createElement("button");
+        btn.className = "scene-btn" + (scene.id === currentScene.id ? " active" : "");
+        btn.textContent = scene.label;
+        btn.onclick = () => {
+          if (isSpinning) return;
+          currentScene = scene;
+          statusTipEl.textContent = `当前抽签：${scene.label}`;
+          renderScenes();
+        };
+        scenesEl.appendChild(btn);
+      });
+    }
+
+    // 4. 绘制转盘
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    function drawWheel(angleDeg) {
+      const size = canvas.width;
+      const center = size / 2;
+      const radius = size / 2;
+      const sliceRad = (Math.PI * 2) / SLICES.length;
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      ctx.translate(center, center);
+      ctx.rotate((angleDeg * Math.PI) / 180);
+
+      SLICES.forEach((slice, i) => {
+        // 第 0 格从正上方 (-90°) 开始顺时针绘制
+        const start = i * sliceRad - Math.PI / 2;
+        const end = start + sliceRad;
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, start, end);
+        ctx.closePath();
+        ctx.fillStyle = slice.color;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        // 文字
+        ctx.save();
+        ctx.rotate(start + sliceRad / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 40px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillText(slice.text, radius - 42, 14);
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    // 根据当前旋转角度计算正上方指针指向哪一格
+    function getSliceIndexAtPointer(angleDeg) {
+      const normalized = (360 - ((angleDeg % 360) + 360) % 360) % 360;
+      return Math.floor(normalized / 45) % SLICES.length;
+    }
+
+    // 5. 隐藏心机开关：1.2秒内连点标题中的“谁”字 2 下
+    const secretTriggerEl = document.getElementById("secretTrigger");
+    const secretDotEl = document.getElementById("secretDot");
+    secretTriggerEl.addEventListener("click", () => {
+      secretClicks++;
+      clearTimeout(secretTimer);
+      if (secretClicks >= 2) {
+        secretMode = !secretMode;
+        secretDotEl.classList.toggle("active", secretMode);
+        secretClicks = 0;
+      } else {
+        secretTimer = setTimeout(() => { secretClicks = 0; }, 1200);
+      }
+    });
+
+    // 6. 旋转动画（含心机模式假动作）
+    const spinBtn = document.getElementById("spinBtn");
+    const modalMask = document.getElementById("modalMask");
+    const modalScene = document.getElementById("modalScene");
+    const modalWinner = document.getElementById("modalWinner");
+    const modalCopy = document.getElementById("modalCopy");
+    const retryBtn = document.getElementById("retryBtn");
+
+    function easeOutQuart(t) { return 1 - Math.pow(1 - t, 4); }
+    function easeInOutQuad(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+    function startSpin() {
+      if (isSpinning) return;
+      ensureAudio();
+      isSpinning = true;
+      spinBtn.disabled = true;
+
+      const startAngle = currentAngle;
+      const baseTurns = 6 * 360; // 先转 6 圈
+      let lastSlice = getSliceIndexAtPointer(currentAngle);
+
+      if (secretMode) {
+        // 心机模式：先在“妈妈”格边缘（离“爸爸”边界仅 2°）停住，再丝滑往前蹭 22° 进“爸爸”格
+        const dadSliceIdx = [0, 2, 4, 6][Math.floor(Math.random() * 4)];
+        // 顺时针增加角度时，normalized 减小；dadSliceIdx 边界是 (dadSliceIdx + 1) * 45
+        // 停在妈妈格边缘：normalized = (dadSliceIdx + 1) * 45 + 2
+        const fakeNorm = ((dadSliceIdx + 1) * 45 + 2) % 360;
+        const fakeMod = (360 - fakeNorm) % 360;
+        const currentMod = ((startAngle % 360) + 360) % 360;
+        let deltaToFake = fakeMod - currentMod;
+        if (deltaToFake <= 0) deltaToFake += 360;
+
+        const fakeTarget = startAngle + baseTurns + deltaToFake;
+        const finalTarget = fakeTarget + 22; // 稳稳滑进爸爸格中间
+
+        const t1 = 4200; // 主减速阶段
+        const t2 = 380;  // 悬念停顿
+        const t3 = 680;  // 假动作丝滑蹭过去
+        const startTime = performance.now();
+
+        function animateSecret(now) {
+          const elapsed = now - startTime;
+          if (elapsed < t1) {
+            const p = easeOutQuart(elapsed / t1);
+            currentAngle = startAngle + (fakeTarget - startAngle) * p;
+          } else if (elapsed < t1 + t2) {
+            currentAngle = fakeTarget;
+          } else if (elapsed < t1 + t2 + t3) {
+            const p = easeInOutQuad((elapsed - t1 - t2) / t3);
+            currentAngle = fakeTarget + (finalTarget - fakeTarget) * p;
+          } else {
+            currentAngle = finalTarget;
+            drawWheel(currentAngle);
+            finishSpin();
+            return;
+          }
+
+          const curSlice = getSliceIndexAtPointer(currentAngle);
+          if (curSlice !== lastSlice) {
+            playTick();
+            lastSlice = curSlice;
+          }
+          drawWheel(currentAngle);
+          requestAnimationFrame(animateSecret);
+        }
+        requestAnimationFrame(animateSecret);
+      } else {
+        // 正常公平随机模式
+        const randomOffset = Math.random() * 360;
+        const targetAngle = startAngle + baseTurns + randomOffset;
+        const duration = 4200;
+        const startTime = performance.now();
+
+        function animateNormal(now) {
+          const elapsed = now - startTime;
+          if (elapsed < duration) {
+            const p = easeOutQuart(elapsed / duration);
+            currentAngle = startAngle + (targetAngle - startAngle) * p;
+            const curSlice = getSliceIndexAtPointer(currentAngle);
+            if (curSlice !== lastSlice) {
+              playTick();
+              lastSlice = curSlice;
+            }
+            drawWheel(currentAngle);
+            requestAnimationFrame(animateNormal);
+          } else {
+            currentAngle = targetAngle;
+            drawWheel(currentAngle);
+            finishSpin();
+          }
+        }
+        requestAnimationFrame(animateNormal);
+      }
+    }
+
+    function finishSpin() {
+      playFinish();
+      const idx = getSliceIndexAtPointer(currentAngle);
+      const winner = SLICES[idx];
+
+      modalScene.textContent = `【${currentScene.label}】抽签结果`;
+      modalWinner.textContent = winner.text;
+      modalWinner.className = "modal-winner " + (winner.type === "dad" ? "winner-dad" : "winner-mom");
+
+      const pool = winner.type === "dad" ? DAD_QUOTES : MOM_QUOTES;
+      modalCopy.textContent = pool[Math.floor(Math.random() * pool.length)];
+
+      setTimeout(() => {
+        modalMask.classList.add("show");
+        isSpinning = false;
+        spinBtn.disabled = false;
+      }, 260);
+    }
+
+    spinBtn.addEventListener("click", startSpin);
+    retryBtn.addEventListener("click", () => {
+      modalMask.classList.remove("show");
+    });
+    modalMask.addEventListener("click", (e) => {
+      if (e.target === modalMask) modalMask.classList.remove("show");
+    });
+
+    // 初始化
+    renderScenes();
+    drawWheel(currentAngle);
+  </script>
+</body>
+</html>
