@@ -97,8 +97,26 @@
       box-shadow: 1px 1px 0 var(--ink);
     }
 
+    .mute-btn svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+
+    .mute-btn .mute-off {
+      display: none;
+    }
+
     .mute-btn.muted {
-      background: #D8D3C5;
+      background: #E2DDD0;
+    }
+
+    .mute-btn.muted .mute-wave {
+      display: none;
+    }
+
+    .mute-btn.muted .mute-off {
+      display: block;
     }
 
     .eyebrow {
@@ -142,19 +160,19 @@
 
     .secret-dot {
       display: inline-block;
-      margin-left: 3px;
+      margin-left: -0.28em;
       color: var(--lemon);
       font-size: 15px;
       line-height: 1;
       -webkit-text-stroke: 1.1px var(--ink);
       filter: drop-shadow(1px 1px 0 rgba(30, 30, 30, 0.28));
-      transform: rotate(-12deg) translateY(-9px);
+      transform: rotate(-12deg) translateY(-10px);
       transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.28s ease;
     }
 
     .secret-dot.active {
       color: var(--coral);
-      transform: rotate(33deg) translateY(-9px) scale(1.1);
+      transform: rotate(33deg) translateY(-10px) scale(1.14);
     }
 
     .subtitle {
@@ -186,16 +204,24 @@
     .scene-arrow {
       width: 42px;
       height: 44px;
+      display: grid;
+      place-items: center;
       border: 2.5px solid var(--ink);
       border-radius: 12px;
       background: var(--blue);
       color: var(--paper);
-      box-shadow: 2px 2px 0 var(--ink);
+      box-shadow: 2px 2px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.32);
       font-size: 22px;
       font-weight: 900;
       line-height: 1;
       cursor: pointer;
       transition: transform 0.1s ease, box-shadow 0.1s ease, opacity 0.15s ease;
+    }
+
+    .scene-arrow svg {
+      width: 20px;
+      height: 20px;
+      display: block;
     }
 
     .scene-arrow:last-child {
@@ -237,6 +263,16 @@
       white-space: nowrap;
     }
 
+    .scene-prefix {
+      color: rgba(30, 30, 30, 0.62);
+      font-size: 0.78em;
+      font-weight: 800;
+    }
+
+    .scene-current {
+      color: var(--ink);
+    }
+
     .scene-quick {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -246,13 +282,14 @@
 
     .scene-btn {
       min-width: 0;
+      min-height: 31px;
       padding: 6px 2px 5px;
       border: 2px solid var(--ink);
       border-radius: 9px;
       background: #FFFDF5;
       box-shadow: 1.5px 1.5px 0 var(--ink);
       color: var(--ink);
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 900;
       line-height: 1;
       white-space: nowrap;
@@ -263,7 +300,7 @@
     .scene-btn.active {
       background: var(--lemon);
       transform: translate(1px, 1px);
-      box-shadow: 0 0 0 var(--ink);
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 0 0 var(--ink);
     }
 
     .scene-btn:active:not(:disabled) {
@@ -287,39 +324,38 @@
       position: relative;
       width: var(--wheel-size);
       height: var(--wheel-size);
-      margin: 40px 0 30px;
+      margin: 40px 0 34px;
       display: grid;
       place-items: center;
       isolation: isolate;
     }
 
-    .wheel-stand {
+    .wheel-stage::before {
+      content: "";
       position: absolute;
-      left: 50%;
-      bottom: -19px;
+      inset: -14px;
       z-index: 0;
-      width: 46%;
-      height: 25px;
-      transform: translateX(-50%);
-      filter: drop-shadow(3px 3px 0 var(--ink));
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 249, 232, 0.78) 0%, rgba(255, 249, 232, 0) 70%);
       pointer-events: none;
     }
 
-    .wheel-stand::before,
-    .wheel-stand::after {
-      content: "";
+    .wheel-stand {
       position: absolute;
-      clip-path: polygon(15% 0, 85% 0, 100% 100%, 0 100%);
+      left: 50%;
+      bottom: -22px;
+      z-index: 1;
+      width: 52%;
+      height: 34px;
+      transform: translateX(-50%);
+      pointer-events: none;
     }
 
-    .wheel-stand::before {
-      inset: 0;
-      background: var(--ink);
-    }
-
-    .wheel-stand::after {
-      inset: 3px 5px 3px;
-      background: var(--coral);
+    .wheel-stand svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
     }
 
     .wheel-outer {
@@ -330,8 +366,8 @@
       padding: 18px;
       border: 3px solid var(--ink);
       border-radius: 50%;
-      background: var(--blue);
-      box-shadow: 6px 6px 0 var(--ink), inset 0 0 0 2px var(--lemon);
+      background: linear-gradient(155deg, #4CA3FF 0%, #2F8CFF 52%, #1D6FD8 100%);
+      box-shadow: 6px 6px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, 0.35), inset 0 -4px 0 rgba(16, 62, 130, 0.28);
     }
 
     .wheel-inner {
@@ -374,7 +410,7 @@
       border-radius: 50%;
       background: var(--lemon);
       box-shadow: 0 0 0 1.5px rgba(255, 249, 232, 0.75);
-      transform: rotate(calc(var(--i) * 22.5deg)) translateY(var(--bulb-offset));
+      transform: rotate(calc((var(--i) + 0.5) * 22.5deg)) translateY(var(--bulb-offset));
       animation: bulbPulse 1.8s ease-in-out infinite alternate;
     }
 
@@ -481,68 +517,114 @@
       transform: translate(-50%, 0) scale(1);
     }
 
+    .spin-hub-ring {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      z-index: 9;
+      width: clamp(80px, 22vw, 88px);
+      height: clamp(80px, 22vw, 88px);
+      border: 3px solid var(--ink);
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #FFFDF7 0%, #FFF3CE 72%, #F0D998 100%);
+      box-shadow: 0 4px 0 var(--ink), 0 8px 14px rgba(30, 30, 30, 0.18);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .spin-hub-ring::after {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border: 1.5px dashed rgba(30, 30, 30, 0.22);
+      border-radius: 50%;
+    }
+
     .spin-btn {
       position: absolute;
       top: 50%;
       left: 50%;
       z-index: 10;
-      width: clamp(78px, 23vw, 90px);
-      height: clamp(78px, 23vw, 90px);
+      width: clamp(66px, 18.4vw, 74px);
+      height: clamp(66px, 18.4vw, 74px);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 1px;
+      overflow: hidden;
       border: 3px solid var(--ink);
       border-radius: 50%;
-      background: var(--lemon);
+      background: linear-gradient(180deg, #FFE666 0%, #FFC933 58%, #FFA81A 100%);
       color: var(--ink);
-      box-shadow: 0 6px 0 var(--ink), 0 10px 16px rgba(30, 30, 30, 0.2);
+      box-shadow: 0 4px 0 var(--ink), inset 0 -3px 0 rgba(180, 92, 0, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.65);
       cursor: pointer;
       transform: translate(-50%, -50%);
-      animation: spinBreathe 2.1s ease-in-out infinite;
-      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+      animation: spinBreathe 2.3s ease-in-out infinite;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease, background 0.15s ease;
+    }
+
+    .spin-btn::before {
+      content: "";
+      position: absolute;
+      top: 6px;
+      left: 10px;
+      width: 42%;
+      height: 22%;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.58);
+      transform: rotate(-22deg);
+      pointer-events: none;
     }
 
     .spin-btn span {
+      position: relative;
+      z-index: 1;
       display: block;
       font-weight: 900;
       line-height: 1.05;
     }
 
     #spinLabelMain {
-      font-size: 17px;
+      font-size: clamp(17px, 4.7vw, 19px);
       letter-spacing: 1px;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
     }
 
     #spinLabelSub {
-      font-size: 12px;
-      letter-spacing: 2px;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      opacity: 0.88;
+    }
+
+    .spin-btn:hover:not(:disabled) {
+      filter: brightness(1.03);
     }
 
     .spin-btn:active:not(:disabled) {
       animation: none;
-      transform: translate(-50%, calc(-50% + 4px));
-      box-shadow: 0 2px 0 var(--ink), 0 4px 8px rgba(30, 30, 30, 0.16);
+      transform: translate(-50%, calc(-50% + 3px)) scale(0.97);
+      box-shadow: 0 1px 0 var(--ink), inset 0 2px 3px rgba(150, 75, 0, 0.25);
     }
 
-    .spin-btn:disabled {
+    .spin-btn:disabled,
+    .spin-btn.is-spinning {
       animation: none;
-      background: #FFE9A6;
-      box-shadow: 0 3px 0 var(--ink);
+      background: linear-gradient(180deg, #FFEBA3 0%, #F4CE6A 100%);
+      box-shadow: 0 1.5px 0 var(--ink), inset 0 2px 3px rgba(150, 75, 0, 0.18);
       cursor: not-allowed;
-      filter: saturate(0.85);
-      transform: translate(-50%, calc(-50% + 3px));
+      filter: saturate(0.88);
+      transform: translate(-50%, calc(-50% + 2.5px));
     }
 
     @keyframes spinBreathe {
       0%, 100% {
         transform: translate(-50%, -50%) scale(1);
-        box-shadow: 0 6px 0 var(--ink), 0 10px 16px rgba(30, 30, 30, 0.2);
+        box-shadow: 0 4px 0 var(--ink), inset 0 -3px 0 rgba(180, 92, 0, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.65);
       }
       50% {
-        transform: translate(-50%, -50%) scale(1.045);
-        box-shadow: 0 7px 0 var(--ink), 0 13px 20px rgba(30, 30, 30, 0.2);
+        transform: translate(-50%, -50%) scale(1.035);
+        box-shadow: 0 5px 0 var(--ink), inset 0 -3px 0 rgba(180, 92, 0, 0.28), inset 0 2px 0 rgba(255, 255, 255, 0.65);
       }
     }
 
@@ -581,8 +663,18 @@
       white-space: nowrap;
     }
 
+    .score-chip::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      flex-shrink: 0;
+      border: 1.5px solid var(--ink);
+      border-radius: 50%;
+    }
+
     .score-chip b {
       font-size: 17px;
+      font-variant-numeric: tabular-nums;
       line-height: 1;
     }
 
@@ -590,8 +682,16 @@
       background: #CDE6FF;
     }
 
+    .score-chip.dad::before {
+      background: var(--blue);
+    }
+
     .score-chip.mom {
       background: #FFD8DF;
+    }
+
+    .score-chip.mom::before {
+      background: var(--coral);
     }
 
     .score-chip.bump {
@@ -714,10 +814,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 8px;
+      padding: 8px 8px 13px;
       border: 3px solid #E33A3A;
       border-radius: 50%;
-      background: rgba(255, 249, 232, 0.9);
+      background: rgba(255, 249, 232, 0.92);
       box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 5px #E33A3A;
       color: #E33A3A;
       font-size: 14px;
@@ -726,6 +826,17 @@
       letter-spacing: 1px;
       text-align: center;
       transform: rotate(9deg);
+    }
+
+    .stamp::after {
+      content: "★";
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      color: #E33A3A;
+      font-size: 8px;
+      line-height: 1;
+      transform: translateX(-50%);
     }
 
     .modal-mask.show .stamp {
@@ -816,7 +927,7 @@
       border: 3px solid var(--ink);
       border-radius: 12px;
       background: var(--blue);
-      box-shadow: 0 5px 0 var(--ink);
+      box-shadow: 0 5px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.35);
       color: var(--paper);
       font-size: 16px;
       font-weight: 900;
@@ -828,6 +939,20 @@
     .retry-btn:active {
       transform: translateY(4px);
       box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .spin-btn:focus-visible,
+    .mute-btn:focus-visible,
+    .scene-arrow:focus-visible,
+    .scene-btn:focus-visible,
+    .retry-btn:focus-visible,
+    .secret-trigger:focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .secret-trigger:focus-visible {
+      border-radius: 6px;
     }
 
     .share-hint {
@@ -879,7 +1004,7 @@
       }
 
       .wheel-stage {
-        margin: 34px 0 25px;
+        margin: 40px 0 28px;
       }
 
       .drama-bubble {
@@ -909,7 +1034,12 @@
       }
 
       .secret-dot,
-      .drama-bubble {
+      .drama-bubble,
+      .spin-btn,
+      .mute-btn,
+      .scene-arrow,
+      .scene-btn,
+      .retry-btn {
         transition: none;
       }
     }
@@ -921,7 +1051,17 @@
   <main class="app">
     <header class="header">
       <button class="mute-btn" id="muteBtn" type="button" aria-label="关闭音效" aria-pressed="false">
-        <span id="muteIcon" aria-hidden="true">🔊</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1E1E1E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5L6.5 9H3.5v6h3L11 19V5z" fill="#FFD84D"></path>
+          <g class="mute-wave">
+            <path d="M15.2 9.2a4.2 4.2 0 0 1 0 5.6"></path>
+            <path d="M18.3 6.5a8 8 0 0 1 0 11"></path>
+          </g>
+          <g class="mute-off">
+            <path d="M15.5 9.5l5 5"></path>
+            <path d="M20.5 9.5l-5 5"></path>
+          </g>
+        </svg>
       </button>
       <div class="eyebrow">家庭娱乐 · 愿赌服输</div>
       <h1 class="title" aria-label="今晚谁带娃？">
@@ -932,12 +1072,22 @@
 
     <section class="scene-board" aria-label="抽签场景">
       <div class="scene-head">
-        <button class="scene-arrow" id="scenePrev" type="button" aria-label="上一个场景">←</button>
+        <button class="scene-arrow" id="scenePrev" type="button" aria-label="上一个场景">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="M11 6l-6 6 6 6"></path>
+          </svg>
+        </button>
         <div class="scene-readout">
           <span class="scene-kicker" id="sceneCount">家庭仲裁现场 · 01 / 05</span>
-          <strong class="scene-name" id="statusTip">当前抽签：今晚谁起夜</strong>
+          <strong class="scene-name" id="statusTip"><span class="scene-prefix">当前抽签：</span><span class="scene-current">今晚谁起夜</span></strong>
         </div>
-        <button class="scene-arrow" id="sceneNext" type="button" aria-label="下一个场景">→</button>
+        <button class="scene-arrow" id="sceneNext" type="button" aria-label="下一个场景">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"></path>
+            <path d="M13 6l6 6-6 6"></path>
+          </svg>
+        </button>
       </div>
       <div class="scene-quick" id="scenes" aria-label="场景快捷选择"></div>
     </section>
@@ -957,7 +1107,16 @@
           </div>
         </div>
 
-        <div class="wheel-stand" aria-hidden="true"></div>
+        <div class="wheel-stand" aria-hidden="true">
+          <svg viewBox="0 0 160 40" aria-hidden="true">
+            <ellipse cx="80" cy="36" rx="72" ry="4" fill="rgba(30, 30, 30, 0.16)"></ellipse>
+            <path d="M40 2 L120 2 L134 27 L26 27 Z" fill="#FF6F6F" stroke="#1E1E1E" stroke-width="3.5" stroke-linejoin="round"></path>
+            <path d="M47 7 L113 7 L117 14 L43 14 Z" fill="#FF9292" opacity="0.6"></path>
+            <rect x="14" y="25" width="132" height="10" rx="5" fill="#1E1E1E"></rect>
+            <rect x="17" y="27" width="126" height="6" rx="3" fill="#FF6F6F"></rect>
+            <rect x="24" y="28.5" width="112" height="2" rx="1" fill="#FFE7A3" opacity="0.5"></rect>
+          </svg>
+        </div>
 
         <div class="wheel-outer">
           <div class="bulbs" id="bulbs" aria-hidden="true"></div>
@@ -966,6 +1125,7 @@
           </div>
         </div>
 
+        <div class="spin-hub-ring" aria-hidden="true"></div>
         <button class="spin-btn" id="spinBtn" type="button">
           <span id="spinLabelMain">开始</span>
           <span id="spinLabelSub">抽签</span>
@@ -1031,20 +1191,20 @@
     // 8 格交替分布：偶数=爸爸，奇数=妈妈，四蓝四粉且每格等宽
     const SLICES = [
       { text: "爸爸", type: "dad", color: "#2F8CFF" },
-      { text: "妈妈", type: "mom", color: "#FFB2C1" },
-      { text: "爸爸", type: "dad", color: "#4B9DFF" },
-      { text: "妈妈", type: "mom", color: "#FFA7B8" },
+      { text: "妈妈", type: "mom", color: "#FF9AB0" },
+      { text: "爸爸", type: "dad", color: "#4BA6FF" },
+      { text: "妈妈", type: "mom", color: "#FFB3C4" },
       { text: "爸爸", type: "dad", color: "#2F8CFF" },
-      { text: "妈妈", type: "mom", color: "#FFB2C1" },
-      { text: "爸爸", type: "dad", color: "#4B9DFF" },
-      { text: "妈妈", type: "mom", color: "#FFA7B8" }
+      { text: "妈妈", type: "mom", color: "#FF9AB0" },
+      { text: "爸爸", type: "dad", color: "#4BA6FF" },
+      { text: "妈妈", type: "mom", color: "#FFB3C4" }
     ];
 
     const SLICE_ANGLE = 360 / SLICES.length;
     const reducedMotionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 
     let currentScene = SCENES[0];
-    let currentAngle = 0; // 顺时针旋转角度（度）
+    let currentAngle = 22.5; // 顺时针旋转角度（度），初始居中对齐扇区而非分割线
     let isSpinning = false;
     let secretMode = false; // 心机模式：true = 100% 必中爸爸 + 假动作
     let secretClicks = 0;
@@ -1062,7 +1222,6 @@
     const secretTriggerEl = document.getElementById("secretTrigger");
     const secretDotEl = document.getElementById("secretDot");
     const muteBtn = document.getElementById("muteBtn");
-    const muteIcon = document.getElementById("muteIcon");
     const wheelStage = document.getElementById("wheelStage");
     const bulbsEl = document.getElementById("bulbs");
     const pointerBlade = document.getElementById("pointerBlade");
@@ -1470,7 +1629,14 @@
 
     function updateSceneUI() {
       const sceneIndex = SCENES.findIndex((scene) => scene.id === currentScene.id);
-      statusTipEl.textContent = `当前抽签：${currentScene.label}`;
+      const prefixEl = document.createElement("span");
+      prefixEl.className = "scene-prefix";
+      prefixEl.textContent = "当前抽签：";
+      const currentEl = document.createElement("span");
+      currentEl.className = "scene-current";
+      currentEl.textContent = currentScene.label;
+      statusTipEl.textContent = "";
+      statusTipEl.append(prefixEl, currentEl);
       sceneCountEl.textContent = `家庭仲裁现场 · ${String(sceneIndex + 1).padStart(2, "0")} / ${String(SCENES.length).padStart(2, "0")}`;
       renderScenes();
       scenePrevBtn.disabled = isSpinning;
@@ -1520,83 +1686,124 @@
       ctx.lineCap = "round";
 
       ctx.beginPath();
-      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
       ctx.fillStyle = type === "dad" ? "#FFD84D" : "#FFF9E8";
       ctx.fill();
-      ctx.lineWidth = 2.8;
+      ctx.lineWidth = 2.4;
       ctx.strokeStyle = "#1E1E1E";
       ctx.stroke();
 
       if (type === "dad") {
-        ctx.lineWidth = 2.4;
-        ctx.strokeStyle = "#1E1E1E";
-        ctx.beginPath();
-        ctx.moveTo(-9, -2.5);
-        ctx.quadraticCurveTo(-5.5, -5.5, -2, -2);
-        ctx.moveTo(2, -2);
-        ctx.quadraticCurveTo(5.5, -5.5, 9, -2.5);
-        ctx.stroke();
-
+        // 酷酷圆框墨镜：左右镜片 + 鼻梁 + 高光
         ctx.fillStyle = "#1E1E1E";
-        [-5.4, 5.4].forEach((lx) => {
-          ctx.beginPath();
-          ctx.arc(lx, -1.5, 3, 0, Math.PI * 2);
-          ctx.fill();
-        });
+        ctx.beginPath();
+        ctx.roundRect(-9.2, -5.2, 8.2, 5.6, 2.2);
+        ctx.roundRect(1.0, -5.2, 8.2, 5.6, 2.2);
+        ctx.fill();
 
-        ctx.beginPath();
-        ctx.moveTo(0, 4);
-        ctx.lineTo(4.5, 7.2);
-        ctx.lineTo(0, 13);
-        ctx.lineTo(-4.5, 7.2);
-        ctx.closePath();
-        ctx.fillStyle = "#FF6F6F";
-        ctx.fill();
-        ctx.lineWidth = 1.8;
         ctx.strokeStyle = "#1E1E1E";
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(-1.2, -3.2);
+        ctx.lineTo(1.2, -3.2);
+        ctx.moveTo(-9.2, -3.8);
+        ctx.lineTo(-10.8, -4.6);
+        ctx.moveTo(9.2, -3.8);
+        ctx.lineTo(10.8, -4.6);
         ctx.stroke();
+
+        // 镜片斜高光
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-7.2, -1.2);
+        ctx.lineTo(-5.0, -3.8);
+        ctx.moveTo(3.0, -1.2);
+        ctx.lineTo(5.2, -3.8);
+        ctx.stroke();
+
+        // 俏皮小胡子
+        ctx.fillStyle = "#1E1E1E";
+        ctx.beginPath();
+        ctx.moveTo(0, 4.2);
+        ctx.bezierCurveTo(-2.5, 1.4, -6.8, 2.8, -7.8, 5.9);
+        ctx.bezierCurveTo(-5.0, 5.0, -2.5, 6.2, 0, 5.2);
+        ctx.bezierCurveTo(2.5, 6.2, 5.0, 5.0, 7.8, 5.9);
+        ctx.bezierCurveTo(6.8, 2.8, 2.5, 1.4, 0, 4.2);
+        ctx.closePath();
+        ctx.fill();
       } else {
+        // 珊瑚红三峰小皇冠 + 金色底座 + 尖端圆珠
         ctx.beginPath();
-        ctx.moveTo(-9, 5);
-        ctx.lineTo(-8, -5);
-        ctx.lineTo(-3, 0);
-        ctx.lineTo(0, -7);
-        ctx.lineTo(3, 0);
-        ctx.lineTo(8, -5);
-        ctx.lineTo(9, 5);
+        ctx.moveTo(-8.2, 5.8);
+        ctx.lineTo(-7.2, -2.8);
+        ctx.lineTo(-2.8, 1.2);
+        ctx.lineTo(0, -5.8);
+        ctx.lineTo(2.8, 1.2);
+        ctx.lineTo(7.2, -2.8);
+        ctx.lineTo(8.2, 5.8);
         ctx.closePath();
         ctx.fillStyle = "#FF6F6F";
         ctx.fill();
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.0;
         ctx.strokeStyle = "#1E1E1E";
         ctx.stroke();
+
+        // 金色冠带
+        ctx.fillStyle = "#FFD84D";
+        ctx.fillRect(-7.2, 3.3, 14.4, 2.4);
+        ctx.strokeStyle = "#1E1E1E";
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(-7.2, 3.3, 14.4, 2.4);
+
+        // 三个冠尖圆珠
+        [
+          [-7.2, -3.4],
+          [0, -6.5],
+          [7.2, -3.4]
+        ].forEach(([px, py]) => {
+          ctx.beginPath();
+          ctx.arc(px, py, 1.65, 0, Math.PI * 2);
+          ctx.fillStyle = "#FFD84D";
+          ctx.fill();
+          ctx.lineWidth = 1.3;
+          ctx.strokeStyle = "#1E1E1E";
+          ctx.stroke();
+        });
       }
 
       ctx.restore();
     }
 
     function drawSliceContent(slice, midAngle, radius) {
-      const scale = Math.max(0.78, Math.min(1.1, radius / 132));
-      const labelRadius = radius * 0.62;
-      const fontSize = Math.round(25 * scale);
+      const scale = Math.max(0.76, Math.min(1.08, radius / 132));
+      const iconRadius = radius * 0.77;
+      const textRadius = radius * 0.54;
+      const fontSize = Math.round(19.5 * scale);
 
+      // 外圈小图标
       ctx.save();
       ctx.rotate(midAngle);
-      ctx.translate(labelRadius, 0);
+      ctx.translate(iconRadius, 0);
       ctx.rotate(Math.PI / 2);
+      drawSliceIcon(slice.type, 0, 0, scale);
+      ctx.restore();
 
-      // 外圈小图标 + 内圈大字：扇区转到顶部时自然形成横向贴纸排版
-      drawSliceIcon(slice.type, 0, -20 * scale, scale);
+      // 中圈大字：避开外圈图标与中心按钮底座
+      ctx.save();
+      ctx.rotate(midAngle);
+      ctx.translate(textRadius, 0);
+      ctx.rotate(Math.PI / 2);
 
       ctx.font = `900 ${fontSize}px "Arial Rounded MT Bold", "PingFang SC", "Microsoft YaHei", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineJoin = "round";
-      ctx.lineWidth = Math.max(4, fontSize * 0.19);
+      ctx.lineWidth = Math.max(3.4, fontSize * 0.19);
       ctx.strokeStyle = "#1E1E1E";
-      ctx.strokeText(slice.text, 0, 11 * scale);
+      ctx.strokeText(slice.text, 0, 0);
       ctx.fillStyle = "#FFF9E8";
-      ctx.fillText(slice.text, 0, 11 * scale);
+      ctx.fillText(slice.text, 0, 0);
       ctx.restore();
     }
 
@@ -1634,6 +1841,32 @@
         drawSliceContent(slice, start + sliceRad / 2, radius);
       });
 
+      // 柔和径向光感，增加盘面立体层次
+      const sheen = ctx.createRadialGradient(0, 0, radius * 0.16, 0, 0, radius);
+      sheen.addColorStop(0, "rgba(30, 30, 30, 0.06)");
+      sheen.addColorStop(0.6, "rgba(255, 255, 255, 0)");
+      sheen.addColorStop(0.92, "rgba(255, 255, 255, 0.12)");
+      sheen.addColorStop(1, "rgba(30, 30, 30, 0.08)");
+      ctx.fillStyle = sheen;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 外圈分隔小钉：与指针拨片形成真实碰撞感
+      const pegRadius = radius - 7;
+      SLICES.forEach((_, index) => {
+        const pegAngle = index * sliceRad - Math.PI / 2;
+        const px = Math.cos(pegAngle) * pegRadius;
+        const py = Math.sin(pegAngle) * pegRadius;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#FFF9E8";
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = "#1E1E1E";
+        ctx.stroke();
+      });
+
       ctx.restore();
 
       ctx.beginPath();
@@ -1659,7 +1892,7 @@
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
       const stageRect = wheelStage.getBoundingClientRect();
-      bulbsEl.style.setProperty("--bulb-offset", `${-(stageRect.width / 2 - 11)}px`);
+      bulbsEl.style.setProperty("--bulb-offset", `${-(stageRect.width / 2 - 12)}px`);
       drawWheel(currentAngle);
     }
 
@@ -1702,7 +1935,6 @@
       muteBtn.classList.toggle("muted", isMuted);
       muteBtn.setAttribute("aria-pressed", String(isMuted));
       muteBtn.setAttribute("aria-label", isMuted ? "打开音效" : "关闭音效");
-      muteIcon.textContent = isMuted ? "🔇" : "🔊";
     });
 
     let lastPointerKickAt = 0;
@@ -1775,10 +2007,10 @@
       confettiPieces = Array.from({ length: 110 }, (_, index) => {
         const fromLeft = index % 2 === 0;
         return {
-          x: confettiWidth * (fromLeft ? 0.1 : 0.9) + (Math.random() - 0.5) * 36,
-          y: confettiHeight * 0.32 + (Math.random() - 0.5) * 30,
-          vx: (fromLeft ? 1 : -1) * (2.2 + Math.random() * 5) + (Math.random() - 0.5) * 1.8,
-          vy: -(5 + Math.random() * 8),
+          x: confettiWidth * (fromLeft ? 0.07 : 0.93) + (Math.random() - 0.5) * 32,
+          y: confettiHeight * 0.28 + (Math.random() - 0.5) * 30,
+          vx: (fromLeft ? 1 : -1) * (1.8 + Math.random() * 6.2) + (Math.random() - 0.5) * 1.4,
+          vy: -(6.8 + Math.random() * 8.2),
           gravity: 0.22 + Math.random() * 0.12,
           drag: 0.991,
           size: 6 + Math.random() * 7,
