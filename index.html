@@ -1083,66 +1083,367 @@
     const stampEl = document.getElementById("stamp");
     const retryBtn = document.getElementById("retryBtn");
 
-    // 3. Web Audio 合成音效：静音与不支持环境均静默降级
-    let audioCtx = null;
+    // 3. 音效系统：多节点 CDN 外挂优先 + 同域相对路径备用 + Web Audio 合成兜底
+    const SoundFX = (() => {
+      const GITHUB_REPO = "zzhang4870/who-takes-baby-wheel";
+      const BRANCH = "main";
+      const host = window.location.hostname;
+      const isLocalDev = window.location.protocol === "file:"
+        || host === "localhost"
+        || host === "127.0.0.1"
+        || host === "[::1]";
 
-    function ensureAudio() {
-      if (isMuted) return;
-      try {
-        if (!audioCtx) {
-          const AudioCtor = window.AudioContext || window.webkitAudioContext;
-          if (!AudioCtor) return;
-          audioCtx = new AudioCtor();
+      // 线上按“主 CDN → 备用 CDN → 同域相对路径”尝试；本地开发直接读取同域素材，避免无意义联网
+      const CDN_BASES = [
+        ...(isLocalDev ? [] : [
+          `https://fastly.jsdelivr.net/gh/${GITHUB_REPO}@${BRANCH}/assets/sfx/`,
+          `https://gcore.jsdelivr.net/gh/${GITHUB_REPO}@${BRANCH}/assets/sfx/`
+        ]),
+        "./assets/sfx/"
+      ];
+
+      const SFX_MAP = {
+        click: "click.mp3",
+        tick: "tick.mp3",
+        sneak: "sneak.mp3",
+        win_dad: "win_dad.mp3",
+        win_mom: "win_mom.mp3",
+        stamp: "stamp.mp3",
+        confetti: "confetti.mp3"
+      };
+      const FETCH_TIMEOUT_MS = 2500;
+
+      let audioCtx = null;
+      let noiseBuffer = null;
+      let muted = false;
+      let preloadStarted = false;
+      const rawCache = Object.create(null);
+      const decodedCache = Object.create(null);
+      const decodePromises = Object.create(null);
+
+      async function fetchWithTimeout(url, timeoutMs) {
+        if (typeof fetch !== "function") throw new Error("fetch unsupported");
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        let timer = null;
+        const timeoutPromise = new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            if (controller) controller.abort();
+            reject(new Error("timeout"));
+          }, timeoutMs);
+        });
+
+        try {
+          const response = await Promise.race([
+            fetch(url, controller ? { mode: "cors", signal: controller.signal } : { mode: "cors" }),
+            timeoutPromise
+          ]);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return await response.arrayBuffer();
+        } finally {
+          clearTimeout(timer);
         }
-        if (audioCtx.state === "suspended") {
-          const resumed = audioCtx.resume();
-          if (resumed && typeof resumed.catch === "function") resumed.catch(() => {});
+      }
+
+      async function loadOne(key, filename) {
+        for (const base of CDN_BASES) {
+          try {
+            const buffer = await fetchWithTimeout(base + filename, FETCH_TIMEOUT_MS);
+            rawCache[key] = buffer;
+            if (audioCtx) decodeOne(key);
+            return;
+          } catch (_) {
+            // 当前节点失败，静默切下一个节点
+          }
         }
-      } catch (error) {
-        audioCtx = null;
+        // 全部节点失败时不报错，播放时自动走下方 Web Audio 合成兜底
       }
-    }
 
-    function playTick() {
-      if (isMuted || !audioCtx || audioCtx.state === "closed") return;
-      try {
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(820, now);
-        osc.frequency.exponentialRampToValueAtTime(230, now + 0.03);
-        gain.gain.setValueAtTime(0.15, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.045);
-      } catch (error) {
-        // 音频被策略限制时不影响主流程
+      function decodeAudioDataCompat(context, buffer) {
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          const done = (result) => {
+            if (settled) return;
+            settled = true;
+            resolve(result);
+          };
+          const fail = (error) => {
+            if (settled) return;
+            settled = true;
+            reject(error);
+          };
+
+          try {
+            const maybePromise = context.decodeAudioData(buffer, done, fail);
+            if (maybePromise && typeof maybePromise.then === "function") {
+              maybePromise.then(done, fail);
+            }
+          } catch (error) {
+            fail(error);
+          }
+        });
       }
-    }
 
-    function playFinish() {
-      if (isMuted || !audioCtx || audioCtx.state === "closed") return;
-      try {
-        [523.25, 659.25, 783.99].forEach((freq, index) => {
+      function decodeOne(key) {
+        if (!audioCtx || !rawCache[key] || decodedCache[key]) return Promise.resolve();
+        if (decodePromises[key]) return decodePromises[key];
+
+        decodePromises[key] = decodeAudioDataCompat(audioCtx, rawCache[key].slice(0))
+          .then((audioBuffer) => {
+            decodedCache[key] = audioBuffer;
+          })
+          .catch(() => {
+            // 解码失败则留空，走合成兜底
+          })
+          .then(() => {
+            decodePromises[key] = null;
+          });
+        return decodePromises[key];
+      }
+
+      // 页面加载后立即静默预下载字节（不需要用户手势，提前缓存）
+      function preloadAll() {
+        if (preloadStarted) return;
+        preloadStarted = true;
+        Object.entries(SFX_MAP).forEach(([key, filename]) => {
+          loadOne(key, filename);
+        });
+      }
+
+      // 必须在用户手势中调用，解锁 iOS / 抖音 WebView 音频
+      function unlock() {
+        try {
+          if (!audioCtx) {
+            const AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtor) return;
+            audioCtx = new AudioCtor();
+
+            const len = Math.max(1, Math.floor(audioCtx.sampleRate * 0.5));
+            noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < len; i += 1) {
+              data[i] = Math.random() * 2 - 1;
+            }
+          }
+
+          if (audioCtx.state === "suspended") {
+            const resumed = audioCtx.resume();
+            if (resumed && typeof resumed.catch === "function") resumed.catch(() => {});
+          }
+          Object.keys(rawCache).forEach(decodeOne);
+        } catch (_) {
+          audioCtx = null;
+          noiseBuffer = null;
+        }
+      }
+
+      // 优先播放外挂 AudioBuffer，支持高速并发
+      function playBuffer(key, { volume = 0.85, playbackRate = 1.0 } = {}) {
+        if (!audioCtx || !decodedCache[key] || audioCtx.state === "closed") return false;
+        try {
+          const now = audioCtx.currentTime;
+          const source = audioCtx.createBufferSource();
+          const gain = audioCtx.createGain();
+          source.buffer = decodedCache[key];
+          source.playbackRate.setValueAtTime(playbackRate, now);
+          gain.gain.setValueAtTime(volume, now);
+          source.connect(gain);
+          gain.connect(audioCtx.destination);
+          source.start(now);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      // ====== Web Audio 拟真合成兜底：外挂未加载、失败或解码不支持时自动接管 ======
+      const Synth = {
+        click() {
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
-          const startAt = audioCtx.currentTime + index * 0.08;
           osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, startAt);
-          gain.gain.setValueAtTime(0.13, startAt);
-          gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.35);
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.045);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
-          osc.start(startAt);
-          osc.stop(startAt + 0.36);
-        });
-      } catch (error) {
-        // 音频被策略限制时不影响主流程
+          osc.start(now);
+          osc.stop(now + 0.06);
+        },
+        tick(speedRatio = 0.5) {
+          if (!audioCtx || !noiseBuffer) return;
+          const now = audioCtx.currentTime;
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(1600 + speedRatio * 900, now);
+          filter.Q.value = 3.5;
+          const nGain = audioCtx.createGain();
+          nGain.gain.setValueAtTime(0.28, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(audioCtx.destination);
+          noise.start(now);
+          noise.stop(now + 0.032);
+
+          const osc = audioCtx.createOscillator();
+          const oGain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(620 + speedRatio * 260, now);
+          osc.frequency.exponentialRampToValueAtTime(190, now + 0.025);
+          oGain.gain.setValueAtTime(0.16, now);
+          oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+          osc.connect(oGain);
+          oGain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.032);
+        },
+        sneak() {
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(860, now + 0.36);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.62);
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(0.16, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.66);
+        },
+        win_dad() {
+          if (!audioCtx) return;
+          [
+            { f: 523.25, t: 0.00, d: 0.11 },
+            { f: 659.25, t: 0.11, d: 0.11 },
+            { f: 783.99, t: 0.22, d: 0.11 },
+            { f: 1046.5, t: 0.34, d: 0.42 }
+          ].forEach(({ f, t, d }) => {
+            const start = audioCtx.currentTime + t;
+            const osc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const gain = audioCtx.createGain();
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(f, start);
+            filter.type = "lowpass";
+            filter.frequency.setValueAtTime(2200, start);
+            filter.frequency.exponentialRampToValueAtTime(900, start + d);
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.linearRampToValueAtTime(0.13, start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + d);
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(start);
+            osc.stop(start + d + 0.02);
+          });
+        },
+        win_mom() {
+          if (!audioCtx) return;
+          [
+            { f1: 392.0, f2: 370.0, t: 0.00, d: 0.22 },
+            { f1: 349.2, f2: 311.1, t: 0.24, d: 0.38 }
+          ].forEach(({ f1, f2, t, d }) => {
+            const start = audioCtx.currentTime + t;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.setValueAtTime(f1, start);
+            osc.frequency.exponentialRampToValueAtTime(f2, start + d);
+            gain.gain.setValueAtTime(0.16, start);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + d);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(start);
+            osc.stop(start + d + 0.02);
+          });
+        },
+        stamp() {
+          if (!audioCtx || !noiseBuffer) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const oGain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(150, now);
+          osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+          oGain.gain.setValueAtTime(0.45, now);
+          oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.connect(oGain);
+          oGain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.18);
+
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          const lp = audioCtx.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(700, now);
+          const nGain = audioCtx.createGain();
+          nGain.gain.setValueAtTime(0.22, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          noise.connect(lp);
+          lp.connect(nGain);
+          nGain.connect(audioCtx.destination);
+          noise.start(now);
+          noise.stop(now + 0.09);
+        },
+        confetti() {
+          if (!audioCtx || !noiseBuffer) return;
+          const now = audioCtx.currentTime;
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuffer;
+          const hp = audioCtx.createBiquadFilter();
+          hp.type = "highpass";
+          hp.frequency.setValueAtTime(1100, now);
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.26, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          noise.connect(hp);
+          hp.connect(gain);
+          gain.connect(audioCtx.destination);
+          noise.start(now);
+          noise.stop(now + 0.2);
+        }
+      };
+
+      // 统一播放入口：优先外挂 MP3 → 自动回退 Web Audio 合成
+      function play(key, options = {}) {
+        if (muted || !audioCtx || audioCtx.state === "closed") return;
+        try {
+          if (playBuffer(key, options)) return;
+          if (Synth[key]) Synth[key](options.speedRatio);
+        } catch (_) {
+          // 浏览器限制音频能力时静默跳过
+        }
       }
-    }
+
+      preloadAll();
+
+      return {
+        unlock,
+        setMuted: (value) => { muted = !!value; },
+        isMuted: () => muted,
+        playUiClick: () => play("click", { volume: 0.7 }),
+        playTick: (speedRatio = 0.5) => play("tick", {
+          volume: 0.85,
+          playbackRate: 0.9 + speedRatio * 0.25,
+          speedRatio
+        }),
+        playSneakSlip: () => play("sneak", { volume: 0.9 }),
+        playWinDad: () => play("win_dad", { volume: 0.95 }),
+        playWinMom: () => play("win_mom", { volume: 0.9 }),
+        playStampThud: () => play("stamp", { volume: 1.0 }),
+        playConfettiPop: () => play("confetti", { volume: 0.85 })
+      };
+    })();
 
     // 4. 场景切换与禁用状态
     function renderScenes() {
@@ -1158,6 +1459,8 @@
         btn.setAttribute("aria-pressed", String(isActive));
         btn.addEventListener("click", () => {
           if (isSpinning) return;
+          SoundFX.unlock();
+          SoundFX.playUiClick();
           currentScene = scene;
           updateSceneUI();
         });
@@ -1176,6 +1479,8 @@
 
     function stepScene(direction) {
       if (isSpinning) return;
+      SoundFX.unlock();
+      SoundFX.playUiClick();
       const index = SCENES.findIndex((scene) => scene.id === currentScene.id);
       currentScene = SCENES[(index + direction + SCENES.length) % SCENES.length];
       updateSceneUI();
@@ -1392,6 +1697,8 @@
     // 7. 静音按钮、拨片回弹与假动作气泡
     muteBtn.addEventListener("click", () => {
       isMuted = !isMuted;
+      SoundFX.setMuted(isMuted);
+      if (!isMuted) SoundFX.unlock();
       muteBtn.classList.toggle("muted", isMuted);
       muteBtn.setAttribute("aria-pressed", String(isMuted));
       muteBtn.setAttribute("aria-label", isMuted ? "打开音效" : "关闭音效");
@@ -1412,8 +1719,8 @@
       pointerKickTimer = setTimeout(() => pointerBlade.classList.remove("kick"), 190);
     }
 
-    function handleBoundaryCross(now) {
-      playTick();
+    function handleBoundaryCross(now, speedRatio = 0.5) {
+      SoundFX.playTick(speedRatio);
       kickPointer(now);
     }
 
@@ -1549,14 +1856,29 @@
       return 1 - Math.pow(1 - t, 4);
     }
 
-    function easeInOutQuad(t) {
-      return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    function getSpeedRatio(elapsed, duration) {
+      return Math.max(0, Math.min(1, 1 - elapsed / duration));
+    }
+
+    // 三次 Hermite 插值：速度单位为“度/毫秒”，让隐藏模式的收尾速度保持连续
+    function sampleHermite(from, to, startVelocity, endVelocity, duration, elapsed) {
+      const t = Math.min(1, Math.max(0, elapsed / duration));
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1;
+      const h10 = t3 - 2 * t2 + t;
+      const h01 = -2 * t3 + 3 * t2;
+      const h11 = t3 - t2;
+      return h00 * from
+        + h10 * duration * startVelocity
+        + h01 * to
+        + h11 * duration * endVelocity;
     }
 
     function startSpin() {
       if (isSpinning) return;
 
-      ensureAudio();
+      SoundFX.unlock();
       hideDramaBubble();
 
       isSpinning = true;
@@ -1572,47 +1894,81 @@
       let lastSlice = getSliceIndexAtPointer(currentAngle);
 
       if (secretMode) {
-        // 心机模式：先停在“妈妈”格边缘（离“爸爸”边界仅 2°），再丝滑蹭进“爸爸”格
+        // 心机模式：先连续减速蹭到“妈妈”格边界附近，再顺势滑入“爸爸”格。
+        // 三段速度首尾相接，全程不硬停，避免“停死后再补转一格”的机械感。
         const dadSliceIdx = [0, 2, 4, 6][Math.floor(Math.random() * 4)];
-        // 顺时针增加角度时，normalized 减小；dadSliceIdx 的边界是 (dadSliceIdx + 1) * SLICE_ANGLE
-        const fakeNorm = ((dadSliceIdx + 1) * SLICE_ANGLE + 2) % 360;
-        const fakeMod = (360 - fakeNorm) % 360;
+        const boundaryNorm = (dadSliceIdx + 1) * SLICE_ANGLE;
+        const approachGap = 9 + Math.random() * 3; // 主减速段落在妈妈格内 9～12° 处
+        const nearGap = 2.2 + Math.random() * 1.2; // 慢蹭段结束时仍离边界 2.2～3.4°
+        const dadInset = 16 + Math.random() * 8; // 最终落到爸爸格内 16～24°
+
+        const approachNorm = (boundaryNorm + approachGap) % 360;
+        const approachMod = (360 - approachNorm) % 360;
         const currentMod = ((startAngle % 360) + 360) % 360;
-        let deltaToFake = fakeMod - currentMod;
-        if (deltaToFake <= 0) deltaToFake += 360;
+        let deltaToApproach = approachMod - currentMod;
+        if (deltaToApproach <= 0) deltaToApproach += 360;
 
-        const fakeTarget = startAngle + baseTurns + deltaToFake;
-        const finalSlide = 22; // 从边界外 2° 滑到爸爸格内约 20° 的位置
-        const finalTarget = fakeTarget + finalSlide;
+        const approachTarget = startAngle + baseTurns + deltaToApproach;
+        const nearTarget = approachTarget + (approachGap - nearGap);
+        const finalTarget = nearTarget + nearGap + dadInset;
 
-        const t1 = 4200;
-        const t2 = 380;
-        const t3 = 680;
+        const t1 = 3700;
+        const t2 = 700;
+        const t3 = 1100;
+        const secretDuration = t1 + t2 + t3;
+        const launchVelocity = (2.4 * (approachTarget - startAngle)) / t1;
+        const approachVelocity = 0.014;
+        const nearVelocity = 0.009;
         const startTime = performance.now();
+        let hasPlayedSneak = false;
 
-        // 用独立定时器锁定 380ms 悬念窗口，低帧率环境下也不会闪没
         setTimeout(() => {
-          if (isSpinning) showDramaBubble();
+          if (!isSpinning) return;
+          if (!hasPlayedSneak) {
+            hasPlayedSneak = true;
+            SoundFX.playSneakSlip();
+          }
+          showDramaBubble();
         }, t1);
-        setTimeout(hideDramaBubble, t1 + t2);
+        // 提前收起悬念气泡，不让气泡消失变成最后跨线的“发令枪”
+        setTimeout(hideDramaBubble, t1 + t2 * 0.72);
 
         function animateSecret(now) {
           const elapsed = now - startTime;
 
           if (elapsed < t1) {
-            const progress = easeOutQuart(elapsed / t1);
-            currentAngle = startAngle + (fakeTarget - startAngle) * progress;
+            currentAngle = sampleHermite(
+              startAngle,
+              approachTarget,
+              launchVelocity,
+              approachVelocity,
+              t1,
+              elapsed
+            );
           } else if (elapsed < t1 + t2) {
-            currentAngle = fakeTarget;
+            currentAngle = sampleHermite(
+              approachTarget,
+              nearTarget,
+              approachVelocity,
+              nearVelocity,
+              t2,
+              elapsed - t1
+            );
           } else if (elapsed < t1 + t2 + t3) {
-            const progress = easeInOutQuad((elapsed - t1 - t2) / t3);
-            currentAngle = fakeTarget + (finalTarget - fakeTarget) * progress;
+            currentAngle = sampleHermite(
+              nearTarget,
+              finalTarget,
+              nearVelocity,
+              0,
+              t3,
+              elapsed - t1 - t2
+            );
           } else {
             currentAngle = finalTarget;
             hideDramaBubble();
             const finalSlice = getSliceIndexAtPointer(currentAngle);
             if (finalSlice !== lastSlice) {
-              handleBoundaryCross(now);
+              handleBoundaryCross(now, getSpeedRatio(elapsed, secretDuration));
               lastSlice = finalSlice;
             }
             drawWheel(currentAngle);
@@ -1622,7 +1978,7 @@
 
           const currentSlice = getSliceIndexAtPointer(currentAngle);
           if (currentSlice !== lastSlice) {
-            handleBoundaryCross(now);
+            handleBoundaryCross(now, getSpeedRatio(elapsed, secretDuration));
             lastSlice = currentSlice;
           }
           drawWheel(currentAngle);
@@ -1647,7 +2003,7 @@
             currentAngle = targetAngle;
             const finalSlice = getSliceIndexAtPointer(currentAngle);
             if (finalSlice !== lastSlice) {
-              handleBoundaryCross(now);
+              handleBoundaryCross(now, getSpeedRatio(elapsed, duration));
               lastSlice = finalSlice;
             }
             drawWheel(currentAngle);
@@ -1657,7 +2013,7 @@
 
           const currentSlice = getSliceIndexAtPointer(currentAngle);
           if (currentSlice !== lastSlice) {
-            handleBoundaryCross(now);
+            handleBoundaryCross(now, getSpeedRatio(elapsed, duration));
             lastSlice = currentSlice;
           }
           drawWheel(currentAngle);
@@ -1668,11 +2024,18 @@
       }
     }
 
-    function finishSpin() {
-      playFinish();
+    let modalOpenTimer = null;
+    let stampFeedbackTimer = null;
 
+    function finishSpin() {
       const index = getSliceIndexAtPointer(currentAngle);
       const winner = SLICES[index];
+      if (winner.type === "dad") {
+        SoundFX.playWinDad();
+      } else {
+        SoundFX.playWinMom();
+      }
+
       roundCount += 1;
       stats[winner.type] += 1;
       updateScoreUI();
@@ -1689,7 +2052,9 @@
       stampEl.innerHTML = `${stampText.slice(0, 2)}<br>${stampText.slice(2)}`;
       verdictNo.textContent = `家庭仲裁字〔${new Date().getFullYear()}〕第 ${String(roundCount).padStart(3, "0")} 号`;
 
-      setTimeout(() => {
+      clearTimeout(modalOpenTimer);
+      clearTimeout(stampFeedbackTimer);
+      modalOpenTimer = setTimeout(() => {
         modalMask.classList.add("show");
         modalMask.setAttribute("aria-hidden", "false");
 
@@ -1702,17 +2067,31 @@
         setSceneControlsDisabled(false);
 
         launchConfetti();
-        triggerHaptic();
+        if (winner.type === "dad") SoundFX.playConfettiPop();
+        stampFeedbackTimer = setTimeout(() => {
+          SoundFX.playStampThud();
+          triggerHaptic();
+        }, 220);
       }, 260);
     }
 
     function closeModal() {
+      clearTimeout(modalOpenTimer);
+      clearTimeout(stampFeedbackTimer);
       modalMask.classList.remove("show");
       modalMask.setAttribute("aria-hidden", "true");
       spinBtn.focus({ preventScroll: true });
     }
 
     // 10. 事件绑定与初始化
+    if (window.PointerEvent) {
+      document.addEventListener("pointerdown", SoundFX.unlock, { once: true, passive: true });
+    } else {
+      document.addEventListener("touchstart", SoundFX.unlock, { once: true, passive: true });
+      document.addEventListener("mousedown", SoundFX.unlock, { once: true });
+    }
+    document.addEventListener("keydown", SoundFX.unlock, { once: true });
+
     spinBtn.addEventListener("click", startSpin);
     scenePrevBtn.addEventListener("click", () => stepScene(-1));
     sceneNextBtn.addEventListener("click", () => stepScene(1));
